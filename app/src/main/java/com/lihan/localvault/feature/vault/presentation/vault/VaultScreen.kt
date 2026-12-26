@@ -3,7 +3,12 @@
 package com.lihan.localvault.feature.vault.presentation.vault
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
+import android.os.PersistableBundle
 import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,11 +60,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.toColorLong
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -73,11 +76,9 @@ import com.lihan.localvault.core.presentation.util.biometric.BiometricPromptMana
 import com.lihan.localvault.core.presentation.util.biometric.BiometricResult
 import com.lihan.localvault.core.domain.FieldType
 import com.lihan.localvault.core.domain.VaultCategory
-import com.lihan.localvault.core.presentation.ui.theme.DarkBackground
 import com.lihan.localvault.core.presentation.ui.theme.IconsEnum
 import com.lihan.localvault.core.presentation.ui.theme.LocalVaultIcons
 import com.lihan.localvault.core.presentation.ui.theme.LocalVaultTheme
-import com.lihan.localvault.core.presentation.ui.theme.Primary
 import com.lihan.localvault.core.presentation.ui.theme.VaultColors
 import com.lihan.localvault.core.presentation.ui.theme.VaultCoralRed
 import com.lihan.localvault.core.presentation.util.ObserveAsEvents
@@ -102,9 +103,10 @@ fun VaultRoot(
     onNavigateToEdit: (Long) -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    @Suppress("DEPRECATION")
-    val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
+    val clipboardManager = remember(context) {
+        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+    }
     val currentActivity = LocalActivity.current as? FragmentActivity
 
     var pendingExportPayload by remember { mutableStateOf<String?>(null) }
@@ -225,7 +227,19 @@ fun VaultRoot(
                 }
                 is VaultAction.OnEditClick -> onNavigateToEdit(action.id)
                 is VaultAction.OnCopyClick -> {
-                    clipboardManager.setText(AnnotatedString(action.text))
+                    val clip = ClipData.newPlainText("LocalVault", action.text).apply {
+                        description.extras = PersistableBundle().apply {
+                            putBoolean(
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    ClipDescription.EXTRA_IS_SENSITIVE
+                                } else {
+                                    "android.content.extra.IS_SENSITIVE"
+                                },
+                                true
+                            )
+                        }
+                    }
+                    clipboardManager.setPrimaryClip(clip)
                     viewModel.onAction(action)
                 }
                 else -> viewModel.onAction(action)
@@ -266,10 +280,13 @@ private fun VaultScreen(
                 if (!state.isLocked) {
                     FloatingActionButton(
                         onClick = { onAction(VaultAction.OnCreateClick) },
-                        containerColor = Primary,
-                        contentColor = DarkBackground
+                        modifier = Modifier.size(64.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        containerColor = MaterialTheme.colorScheme.onBackground,
+                        contentColor = MaterialTheme.colorScheme.background
                     ) {
                         Icon(
+                            modifier = Modifier.size(28.dp),
                             imageVector = LocalVaultIcons.Add,
                             contentDescription = null
                         )

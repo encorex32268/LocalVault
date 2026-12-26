@@ -28,7 +28,7 @@ fun VaultColorPickerRow(
     modifier: Modifier = Modifier,
     colors: List<Color> = VaultColors
 ) {
-    val itemShape = RoundedCornerShape(10.dp)
+    val itemShape = RoundedCornerShape(100.dp)
     LazyRow(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)

@@ -10,5 +10,8 @@
 
         <!-- Theme to switch to once splash screen is dismissed -->
         <item name="postSplashScreenTheme">@style/Theme.LocalVault</item>
+
+        <!-- Dark status bar icons on light splash background -->
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

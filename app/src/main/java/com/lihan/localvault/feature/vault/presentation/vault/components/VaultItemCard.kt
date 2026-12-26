@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -59,6 +60,8 @@ import com.lihan.localvault.feature.vault.presentation.model.VaultUi
 import com.lihan.localvault.feature.vault.presentation.vault.VaultAction
 import java.time.Instant
 
+private val ExpandedCardMaxWidth = 420.dp
+
 @Composable
 fun VaultItemCard(
     vault: VaultUi,
@@ -73,7 +76,15 @@ fun VaultItemCard(
         .compositeOver(MaterialTheme.colorScheme.surfaceContainer)
 
     Surface(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (vault.isExpand) {
+                Modifier
+                    .widthIn(max = ExpandedCardMaxWidth)
+                    .fillMaxWidth()
+            } else {
+                Modifier
+            }
+        ),
         shape = RoundedCornerShape(16.dp),
         onClick = {
             onAction(VaultAction.OnToggleExpand(vault.id))

@@ -3,4 +3,6 @@
     <!-- Dark / Night Theme Splash Colors -->
     <color name="splash_background">#FF0D1117</color>
     <color name="splash_keyhole">#FF0D1117</color>
+    <color name="splash_logo_key">#FFEEF1F6</color>
+    <color name="splash_logo_accent">#FF00F5D4</color>
 </resources>

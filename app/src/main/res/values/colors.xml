@@ -11,4 +11,6 @@
     <!-- Light Theme Splash Colors -->
     <color name="splash_background">#FFF6F8FA</color>
     <color name="splash_keyhole">#FFF6F8FA</color>
+    <color name="splash_logo_key">#FF1F2328</color>
+    <color name="splash_logo_accent">#FF00C4A7</color>
 </resources>

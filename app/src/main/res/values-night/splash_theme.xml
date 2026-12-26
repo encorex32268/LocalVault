@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark / Night starting splash theme extending Theme.SplashScreen -->
+    <style name="Theme.LocalVault.Starting" parent="Theme.SplashScreen">
+        <!-- Background color of the splash screen -->
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+
+        <!-- Centered splash icon -->
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_logo</item>
+
+        <!-- Theme to switch to once splash screen is dismissed -->
+        <item name="postSplashScreenTheme">@style/Theme.LocalVault</item>
+
+        <!-- Light status bar icons on dark splash background -->
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
