@@ -7,7 +7,7 @@ data class BackupEnvelope(
     val version: Int = 1,
     val createdAt: Long = System.currentTimeMillis(),
     val kdf: String = "PBKDF2WithHmacSHA256",
-    val iterations: Int = 100_000,
+    val iterations: Int = 600_000,
     val salt: String,
     val iv: String,
     val ciphertext: String

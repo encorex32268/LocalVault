@@ -19,7 +19,9 @@ class BackupCryptoManager {
     companion object {
         private const val KDF_ALGORITHM = "PBKDF2WithHmacSHA256"
         private const val CIPHER_ALGORITHM = "AES/GCM/NoPadding"
-        private const val ITERATIONS = 100_000
+        private const val ITERATIONS = 600_000
+        private const val MIN_ITERATIONS = 10_000
+        private const val MAX_ITERATIONS = 2_000_000
         private const val KEY_LENGTH_BITS = 256
         private const val SALT_SIZE_BYTES = 16
         private const val IV_SIZE_BYTES = 12
@@ -53,9 +55,17 @@ class BackupCryptoManager {
 
     fun decrypt(passphrase: String, envelope: BackupEnvelope): Result<String, DataError.Local> {
         return try {
+            if (envelope.kdf != KDF_ALGORITHM || envelope.iterations !in MIN_ITERATIONS..MAX_ITERATIONS) {
+                return Result.Error(DataError.Local.CORRUPTED_DATA)
+            }
+
             val salt = Base64.decode(envelope.salt)
             val iv = Base64.decode(envelope.iv)
             val ciphertext = Base64.decode(envelope.ciphertext)
+
+            if (salt.size != SALT_SIZE_BYTES || iv.size != IV_SIZE_BYTES) {
+                return Result.Error(DataError.Local.CORRUPTED_DATA)
+            }
 
             val key = deriveKey(passphrase, salt, envelope.iterations)
 
@@ -80,8 +90,16 @@ class BackupCryptoManager {
         iterations: Int = ITERATIONS
     ): SecretKey {
         val spec = PBEKeySpec(passphrase.toCharArray(), salt, iterations, KEY_LENGTH_BITS)
-        val factory = SecretKeyFactory.getInstance(KDF_ALGORITHM)
-        val keyBytes = factory.generateSecret(spec).encoded
-        return SecretKeySpec(keyBytes, "AES")
+        return try {
+            val factory = SecretKeyFactory.getInstance(KDF_ALGORITHM)
+            val keyBytes = factory.generateSecret(spec).encoded
+            try {
+                SecretKeySpec(keyBytes, "AES")
+            } finally {
+                keyBytes.fill(0)
+            }
+        } finally {
+            spec.clearPassword()
+        }
     }
 }

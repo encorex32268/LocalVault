@@ -132,16 +132,12 @@ class RoomVaultDataSource(
             vaultDao.upsertVault(entity)
             Result.Success(Unit)
         } catch (e: SQLiteFullException) {
-            e.printStackTrace()
             Result.Error(DataError.Local.DISK_FULL)
         } catch (e: GeneralSecurityException) {
-            e.printStackTrace()
             Result.Error(DataError.Local.CRYPTO_ERROR)
         } catch (e: SerializationException) {
-            e.printStackTrace()
             Result.Error(DataError.Local.SERIALIZATION)
         } catch (e: Exception) {
-            e.printStackTrace()
             if (e is CancellationException) throw e
             Result.Error(DataError.Local.UNKNOWN)
         }
@@ -156,7 +152,6 @@ class RoomVaultDataSource(
                 Result.Success(Unit)
             }
         } catch (e: Exception) {
-            e.printStackTrace()
             if (e is CancellationException) throw e
             Result.Error(DataError.Local.UNKNOWN)
         }

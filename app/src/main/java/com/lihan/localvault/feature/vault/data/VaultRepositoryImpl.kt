@@ -17,7 +17,9 @@ import com.lihan.localvault.core.domain.util.EmptyResult
 import com.lihan.localvault.core.domain.util.Result
 import com.lihan.localvault.core.domain.security.storage.EncryptedFileManager
 import com.lihan.localvault.feature.vault.domain.VaultRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
@@ -68,8 +70,8 @@ class VaultRepositoryImpl(
     override suspend fun exportBackup(
         passphrase: String,
         includeAttachments: Boolean
-    ): Result<String, DataError.Local> {
-        return when (val result = vaultLocalDataSource.getAllVaultsWithContent()) {
+    ): Result<String, DataError.Local> = withContext(Dispatchers.Default) {
+        when (val result = vaultLocalDataSource.getAllVaultsWithContent()) {
             is Result.Error -> Result.Error(result.error)
             is Result.Success -> {
                 try {
@@ -126,23 +128,23 @@ class VaultRepositoryImpl(
         }
     }
 
-    override suspend fun importBackup(passphrase: String, backupJson: String): Result<Int, DataError.Local> {
+    override suspend fun importBackup(passphrase: String, backupJson: String): Result<Int, DataError.Local> = withContext(Dispatchers.Default) {
         val envelope = try {
             json.decodeFromString(BackupEnvelope.serializer(), backupJson)
         } catch (e: Exception) {
-            return Result.Error(DataError.Local.CORRUPTED_DATA)
+            return@withContext Result.Error(DataError.Local.CORRUPTED_DATA)
         }
 
         val decryptedJsonResult = backupCryptoManager.decrypt(passphrase, envelope)
         if (decryptedJsonResult is Result.Error) {
-            return Result.Error(decryptedJsonResult.error)
+            return@withContext Result.Error(decryptedJsonResult.error)
         }
 
         val decryptedJson = (decryptedJsonResult as Result.Success).data
         val payload = try {
             json.decodeFromString(VaultBackupPayload.serializer(), decryptedJson)
         } catch (e: Exception) {
-            return Result.Error(DataError.Local.CORRUPTED_DATA)
+            return@withContext Result.Error(DataError.Local.CORRUPTED_DATA)
         }
 
         var importedCount = 0
@@ -200,6 +202,6 @@ class VaultRepositoryImpl(
             }
         }
 
-        return Result.Success(importedCount)
+        Result.Success(importedCount)
     }
 }

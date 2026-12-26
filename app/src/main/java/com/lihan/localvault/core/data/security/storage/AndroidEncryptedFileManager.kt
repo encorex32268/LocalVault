@@ -296,7 +296,8 @@ class AndroidEncryptedFileManager(
 
     override suspend fun openDecryptedStream(encryptedFileName: String): Result<InputStream, DataError.Local> = withContext(Dispatchers.IO) {
         try {
-            val targetFile = File(storageDir, encryptedFileName)
+            val targetFile = resolveStorageFile(encryptedFileName)
+                ?: return@withContext Result.Error(DataError.Local.CORRUPTED_DATA)
             if (!targetFile.exists()) {
                 return@withContext Result.Error(DataError.Local.NOT_FOUND)
             }
@@ -334,8 +335,23 @@ class AndroidEncryptedFileManager(
     }
 
     override suspend fun deleteEncryptedFile(encryptedFileName: String): Boolean = withContext(Dispatchers.IO) {
-        val targetFile = File(storageDir, encryptedFileName)
+        val targetFile = resolveStorageFile(encryptedFileName) ?: return@withContext false
         targetFile.exists() && targetFile.delete()
+    }
+
+    private fun resolveStorageFile(encryptedFileName: String): File? {
+        if (encryptedFileName.isBlank()) return null
+        return try {
+            val baseDir = storageDir.canonicalPath + File.separator
+            val candidate = File(storageDir, encryptedFileName)
+            if (candidate.canonicalPath.startsWith(baseDir)) {
+                candidate
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun createCameraTempUri(): Pair<Uri?, File> {

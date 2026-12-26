@@ -82,7 +82,17 @@ class VaultViewModel(
                     _state.update { current ->
                         current.copy(
                             isAuthenticatedSession = false,
-                            items = current.items.map { if (it.isExpand) it.copy(isExpand = false) else it }
+                            items = current.items.map {
+                                if (it.isExpand || it.isLoadingContent || it.content != null) {
+                                    it.copy(
+                                        isExpand = false,
+                                        isLoadingContent = false,
+                                        content = null
+                                    )
+                                } else {
+                                    it
+                                }
+                            }
                         )
                     }
                     viewModelScope.launch {
@@ -134,6 +144,7 @@ class VaultViewModel(
             }
             is VaultAction.OnCollapseAll -> collapseAll()
             is VaultAction.OnExportBackupClick -> {
+                if (_state.value.isLocked) return
                 _state.update {
                     it.copy(
                         isExportPasswordDialogVisible = true,
@@ -142,6 +153,7 @@ class VaultViewModel(
                 }
             }
             is VaultAction.OnImportBackupClick -> {
+                if (_state.value.isLocked) return
                 viewModelScope.launch {
                     _events.send(VaultEvent.LaunchImportFilePicker)
                 }
@@ -207,7 +219,17 @@ class VaultViewModel(
                     current.copy(
                         isAuthenticatedSession = authenticated,
                         items = if (!authenticated) {
-                            current.items.map { if (it.isExpand) it.copy(isExpand = false) else it }
+                            current.items.map {
+                                if (it.isExpand || it.isLoadingContent || it.content != null) {
+                                    it.copy(
+                                        isExpand = false,
+                                        isLoadingContent = false,
+                                        content = null
+                                    )
+                                } else {
+                                    it
+                                }
+                            }
                         } else {
                             current.items
                         }

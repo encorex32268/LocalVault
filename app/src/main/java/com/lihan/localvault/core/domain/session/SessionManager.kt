@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class SessionManager(
     private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
-    private val timeProvider: () -> Long = { System.currentTimeMillis() }
+    private val timeProvider: () -> Long = { System.nanoTime() / 1_000_000L }
 ) {
     companion object {
         const val DEFAULT_TIMEOUT_MILLIS = 5 * 60 * 1000L // 5 minutes
@@ -30,7 +30,7 @@ class SessionManager(
     fun isSessionExpired(): Boolean {
         if (!_isSessionUnlocked.value) return true
         val elapsed = timeProvider() - lastUnlockTimestamp
-        return elapsed >= timeoutMillis
+        return elapsed < 0L || elapsed >= timeoutMillis
     }
 
     fun onAppForeground() {

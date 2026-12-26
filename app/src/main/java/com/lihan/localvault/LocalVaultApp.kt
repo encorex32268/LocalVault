@@ -11,7 +11,9 @@ class LocalVaultApp : Application() {
     override fun onCreate() {
         super.onCreate()
         startKoin {
-            androidLogger()
+            if (BuildConfig.DEBUG) {
+                androidLogger()
+            }
             androidContext(this@LocalVaultApp)
             modules(
                 listOf(

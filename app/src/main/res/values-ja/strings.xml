@@ -50,11 +50,11 @@
     <string name="export_backup">暗号化バックアップをエクスポート</string>
     <string name="import_backup">暗号化バックアップをインポート</string>
     <string name="export_backup_title">バックアップパスワードの設定</string>
-    <string name="export_backup_desc">バックアップを暗号化するための4〜6桁のパスワードを設定してください。復元時に必要になりますので、必ず保管してください。</string>
+    <string name="export_backup_desc">バックアップを暗号化するための8文字以上のパスワードを設定してください。復元時に必要になりますので、必ず保管してください。</string>
     <string name="import_backup_title">バックアップパスワードの入力</string>
-    <string name="import_backup_desc">保管庫を復元するために、バックアップ時に設定した4〜6桁のパスワードを入力してください。</string>
-    <string name="backup_password_label">パスワード (4〜6桁)</string>
-    <string name="backup_password_placeholder">4〜6桁のパスワードを入力</string>
+    <string name="import_backup_desc">保管庫を復元するために、バックアップ時に設定したパスワードを入力してください。</string>
+    <string name="backup_password_label">パスワード (8文字以上)</string>
+    <string name="backup_password_placeholder">8文字以上のパスワードを入力</string>
     <string name="confirm_backup_password_label">パスワードの確認</string>
     <string name="confirm_backup_password_placeholder">パスワードを再入力</string>
     <string name="error_passwords_do_not_match">パスワードが一致しません</string>

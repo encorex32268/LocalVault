@@ -70,7 +70,11 @@ fun BackupPasswordDialog(
 
     val focusManager = LocalFocusManager.current
 
-    val isLengthValid = password.length in 4..6
+    val isLengthValid = if (mode == BackupPasswordMode.EXPORT) {
+        password.length >= 8
+    } else {
+        password.isNotEmpty()
+    }
     val isConfirmValid = if (mode == BackupPasswordMode.EXPORT) {
         confirmPassword == password
     } else true
@@ -124,9 +128,7 @@ fun BackupPasswordDialog(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { input ->
-                        if (input.length <= 6) {
-                            password = input.filter { it.isLetterOrDigit() }
-                        }
+                        password = input
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = {
@@ -148,7 +150,7 @@ fun BackupPasswordDialog(
                         PasswordVisualTransformation()
                     },
                     keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.NumberPassword,
+                        keyboardType = KeyboardType.Password,
                         imeAction = if (mode == BackupPasswordMode.EXPORT) ImeAction.Next else ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(
@@ -174,9 +176,7 @@ fun BackupPasswordDialog(
                     OutlinedTextField(
                         value = confirmPassword,
                         onValueChange = { input ->
-                            if (input.length <= 6) {
-                                confirmPassword = input.filter { it.isLetterOrDigit() }
-                            }
+                            confirmPassword = input
                         },
                         modifier = Modifier.fillMaxWidth(),
                         label = {
@@ -198,7 +198,7 @@ fun BackupPasswordDialog(
                             PasswordVisualTransformation()
                         },
                         keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.NumberPassword,
+                            keyboardType = KeyboardType.Password,
                             imeAction = ImeAction.Done
                         ),
                         keyboardActions = KeyboardActions(
