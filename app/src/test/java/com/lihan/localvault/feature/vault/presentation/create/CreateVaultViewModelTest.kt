@@ -1,8 +1,11 @@
 package com.lihan.localvault.feature.vault.presentation.create
 
 import com.lihan.localvault.core.domain.Vault
+import com.lihan.localvault.core.domain.VaultAttachment
+import com.lihan.localvault.core.domain.VaultCategory
 import com.lihan.localvault.core.domain.VaultContent
 import com.lihan.localvault.core.domain.datastore.AppDataStore
+import java.io.File
 import com.lihan.localvault.core.domain.util.DataError
 import com.lihan.localvault.core.domain.util.EmptyResult
 import com.lihan.localvault.core.domain.util.Result
@@ -172,5 +175,63 @@ class CreateVaultViewModelTest {
         assertFalse(viewModel.state.value.isAddMenuOpen)
         assertEquals(1, viewModel.state.value.fields.size)
         assertEquals("Account", viewModel.state.value.fields.first().label)
+    }
+
+    @Test
+    fun onRemoveAttachment_forExistingAttachment_doesNotDeleteFileBeforeSave() = runTest {
+        val existingAttachment = VaultAttachment(
+            id = "att-existing",
+            fileName = "id.jpg",
+            mimeType = "image/jpeg",
+            fileSize = 100L,
+            encryptedFileName = "existing.enc"
+        )
+        fakeFileManager.savedFiles["existing.enc"] = byteArrayOf(1, 2, 3)
+
+        val repoWithExisting = object : VaultRepository by fakeRepo {
+            override suspend fun getVaultById(id: Long): Result<Vault, DataError.Local> =
+                Result.Success(
+                    Vault(
+                        id = id,
+                        iconIndex = 2,
+                        color = 0xFFFF0000L,
+                        title = "Existing",
+                        category = VaultCategory.CUSTOM,
+                        updatedAt = 100L,
+                        hasAttachments = true
+                    )
+                )
+
+            override suspend fun getVaultContent(id: Long): Result<VaultContent, DataError.Local> =
+                Result.Success(VaultContent(attachments = listOf(existingAttachment)))
+        }
+
+        val viewModel = CreateVaultViewModel(repoWithExisting, fakeDataStore, fakeFileManager)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.state.collect {}
+        }
+
+        viewModel.onAction(CreateVaultAction.OnInit(vaultId = 42L))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(1, viewModel.state.value.attachments.size)
+
+        viewModel.onAction(CreateVaultAction.OnRemoveAttachment("att-existing"))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.attachments.isEmpty())
+        assertTrue(fakeFileManager.deletedFiles.isEmpty())
+        assertTrue(fakeFileManager.savedFiles.containsKey("existing.enc"))
+    }
+
+    @Test
+    fun onCameraCancelled_deletesTempFile() = runTest {
+        val tempFile = File.createTempFile("cam_cancel_test", ".jpg")
+        assertTrue(tempFile.exists())
+
+        val viewModel = CreateVaultViewModel(fakeRepo, fakeDataStore, fakeFileManager)
+        viewModel.onAction(CreateVaultAction.OnCameraCancelled(tempFile))
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(tempFile.exists())
     }
 }

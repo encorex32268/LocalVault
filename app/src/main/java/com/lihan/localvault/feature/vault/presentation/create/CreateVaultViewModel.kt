@@ -21,7 +21,9 @@ import com.lihan.localvault.feature.vault.domain.VaultRepository
 import com.lihan.localvault.feature.vault.presentation.mapper.toUi
 import com.lihan.localvault.feature.vault.presentation.model.VaultAttachmentUi
 import com.lihan.localvault.feature.vault.presentation.model.VaultFieldUi
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,9 +52,8 @@ class CreateVaultViewModel(
         initialValue = _state.value
     )
 
-    init {
-        loadLastUsedPreferences()
-    }
+    private val newlyAddedAttachmentFiles = mutableSetOf<String>()
+    private var isSaved = false
 
     fun onAction(action: CreateVaultAction) {
         when (action) {
@@ -154,6 +155,7 @@ class CreateVaultViewModel(
                         when (val result = encryptedFileManager.saveEncryptedFile(action.uri)) {
                             is Result.Success -> {
                                 val attachment = result.data
+                                newlyAddedAttachmentFiles.add(attachment.encryptedFileName)
                                 val ui = VaultAttachmentUi(
                                     id = attachment.id,
                                     fileName = attachment.fileName,
@@ -177,9 +179,14 @@ class CreateVaultViewModel(
                     }
                 }
             }
+            is CreateVaultAction.OnCameraCancelled -> {
+                viewModelScope.launch(Dispatchers.IO) {
+                    encryptedFileManager.deleteTempFile(action.tempFile)
+                }
+            }
             is CreateVaultAction.OnRemoveAttachment -> {
                 val removed = _state.value.attachments.find { it.id == action.attachmentId }
-                if (removed != null) {
+                if (removed != null && newlyAddedAttachmentFiles.remove(removed.encryptedFileName)) {
                     viewModelScope.launch(Dispatchers.IO) {
                         encryptedFileManager.deleteEncryptedFile(removed.encryptedFileName)
                     }
@@ -273,6 +280,8 @@ class CreateVaultViewModel(
         viewModelScope.launch {
             when (val result = vaultRepository.upsertVault(vault, domainContent)) {
                 is Result.Success -> {
+                    isSaved = true
+                    newlyAddedAttachmentFiles.clear()
                     if (currentState.vaultId == null) {
                         appDataStore.saveLastUsedVaultStyle(
                             color = currentState.color.toColorLong(),
@@ -283,6 +292,19 @@ class CreateVaultViewModel(
                 }
                 is Result.Error -> {
                     _state.update { it.copy(isLoading = false) }
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        if (!isSaved && newlyAddedAttachmentFiles.isNotEmpty()) {
+            val orphans = newlyAddedAttachmentFiles.toList()
+            newlyAddedAttachmentFiles.clear()
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                orphans.forEach { encryptedFileName ->
+                    encryptedFileManager.deleteEncryptedFile(encryptedFileName)
                 }
             }
         }

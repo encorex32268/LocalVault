@@ -25,5 +25,6 @@ sealed interface CreateVaultAction {
     data object OnChoosePhotoClick : CreateVaultAction
     data object OnChooseDocumentClick : CreateVaultAction
     data class OnFileSelected(val uri: android.net.Uri, val tempFile: java.io.File? = null) : CreateVaultAction
+    data class OnCameraCancelled(val tempFile: java.io.File) : CreateVaultAction
     data class OnRemoveAttachment(val attachmentId: String) : CreateVaultAction
 }

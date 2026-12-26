@@ -3,11 +3,21 @@
 package com.lihan.localvault.feature.vault.presentation.create
 
 import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -18,29 +28,51 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lihan.localvault.R
 import com.lihan.localvault.core.domain.FieldType
+import com.lihan.localvault.core.domain.session.SessionManager
+import com.lihan.localvault.core.presentation.ui.theme.LocalVaultIcons
 import com.lihan.localvault.core.presentation.ui.theme.LocalVaultTheme
 import com.lihan.localvault.core.presentation.util.ObserveAsEvents
+import com.lihan.localvault.core.presentation.util.biometric.BiometricAvailability
+import com.lihan.localvault.core.presentation.util.biometric.BiometricPromptManager
+import com.lihan.localvault.core.presentation.util.biometric.BiometricResult
 import com.lihan.localvault.feature.vault.presentation.create.components.AddEntryBottomSheet
 import com.lihan.localvault.feature.vault.presentation.create.components.AttachmentSection
 import com.lihan.localvault.feature.vault.presentation.create.components.CreateVaultFieldItem
@@ -50,12 +82,15 @@ import com.lihan.localvault.feature.vault.presentation.create.components.VaultCo
 import com.lihan.localvault.feature.vault.presentation.create.components.VaultTitleInputSection
 import com.lihan.localvault.feature.vault.presentation.model.VaultFieldUi
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 import java.io.File
 
 @Composable
 fun CreateVaultRoot(
     vaultId: Long? = null,
     viewModel: CreateVaultViewModel = koinViewModel(),
+    sessionManager: SessionManager = koinInject(),
+    biometricPromptManager: BiometricPromptManager = koinInject(),
     onBack: () -> Unit = {}
 ) {
     LaunchedEffect(vaultId) {
@@ -63,6 +98,62 @@ fun CreateVaultRoot(
     }
 
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isSessionUnlocked by sessionManager.isSessionUnlocked.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val currentActivity = LocalActivity.current as? FragmentActivity
+    val isBiometricAvailable = remember(biometricPromptManager) {
+        biometricPromptManager.checkBiometricAvailability() == BiometricAvailability.READY
+    }
+    var wasBackgrounded by remember { mutableStateOf(false) }
+
+    val isLocked = isBiometricAvailable && !isSessionUnlocked && (vaultId != null || wasBackgrounded)
+
+    val requestBiometricUnlock: () -> Unit = {
+        val activity = currentActivity ?: (context as? FragmentActivity)
+        if (activity == null) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.error_activity_not_found),
+                Toast.LENGTH_SHORT
+            ).show()
+        } else {
+            biometricPromptManager.promptBiometric(
+                activity = activity,
+                title = context.getString(R.string.biometric_prompt_title),
+                subtitle = context.getString(R.string.biometric_prompt_subtitle)
+            ) { result ->
+                if (result is BiometricResult.Success) {
+                    sessionManager.unlock()
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(isLocked) {
+        if (isLocked) {
+            requestBiometricUnlock()
+        }
+    }
+
+    DisposableEffect(currentActivity) {
+        val activity = currentActivity ?: return@DisposableEffect onDispose {}
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    wasBackgrounded = true
+                }
+                Lifecycle.Event.ON_START -> {
+                    sessionManager.onAppForeground()
+                }
+                else -> Unit
+            }
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose {
+            activity.lifecycle.removeObserver(observer)
+        }
+    }
+
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
 
@@ -72,8 +163,12 @@ fun CreateVaultRoot(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
         val pending = pendingCameraPhoto
-        if (success && pending != null) {
-            viewModel.onAction(CreateVaultAction.OnFileSelected(pending.first, pending.second))
+        if (pending != null) {
+            if (success) {
+                viewModel.onAction(CreateVaultAction.OnFileSelected(pending.first, pending.second))
+            } else {
+                viewModel.onAction(CreateVaultAction.OnCameraCancelled(pending.second))
+            }
         }
         pendingCameraPhoto = null
     }
@@ -122,35 +217,124 @@ fun CreateVaultRoot(
         }
     }
 
-    CreateVaultScreen(
-        state = state,
-        onAction = { action ->
-            when (action) {
-                is CreateVaultAction.OnBackClick -> onBack()
-                is CreateVaultAction.OnPasteTitle -> {
-                    clipboardManager.getText()?.text?.let { clipText ->
-                        state.vaultTitle.edit {
-                            replace(0, length, clipText)
+    Box(modifier = Modifier.fillMaxSize()) {
+        CreateVaultScreen(
+            state = state,
+            modifier = if (isLocked) Modifier.blur(24.dp) else Modifier,
+            onAction = { action ->
+                when (action) {
+                    is CreateVaultAction.OnBackClick -> onBack()
+                    is CreateVaultAction.OnPasteTitle -> {
+                        clipboardManager.getText()?.text?.let { clipText ->
+                            state.vaultTitle.edit {
+                                replace(0, length, clipText)
+                            }
                         }
                     }
-                }
-                is CreateVaultAction.OnPasteField -> {
-                    clipboardManager.getText()?.text?.let { clipText ->
-                        state.fields.find { it.id == action.fieldId }?.state?.edit {
-                            replace(0, length, clipText)
+                    is CreateVaultAction.OnPasteField -> {
+                        clipboardManager.getText()?.text?.let { clipText ->
+                            state.fields.find { it.id == action.fieldId }?.state?.edit {
+                                replace(0, length, clipText)
+                            }
                         }
                     }
+                    else -> viewModel.onAction(action)
                 }
-                else -> viewModel.onAction(action)
+            }
+        )
+
+        AnimatedVisibility(
+            visible = isLocked,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background.copy(alpha = 0.88f))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = requestBiometricUnlock
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.padding(horizontal = 32.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(80.dp)
+                            .background(
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                shape = CircleShape
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = LocalVaultIcons.Fingerprint,
+                            contentDescription = stringResource(R.string.biometric_prompt_title),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.vault_locked),
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    )
+
+                    Text(
+                        text = stringResource(R.string.biometric_prompt_subtitle),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.outline,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Button(
+                        onClick = requestBiometricUnlock,
+                        shape = RoundedCornerShape(24.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
+                    ) {
+                        Icon(
+                            imageVector = LocalVaultIcons.Fingerprint,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.tap_to_unlock),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                    }
+                }
             }
         }
-    )
+    }
 }
 
 @Composable
 private fun CreateVaultScreen(
     state: CreateVaultState,
-    onAction: (CreateVaultAction) -> Unit
+    onAction: (CreateVaultAction) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val cardBackgroundColor = state.color
         .copy(alpha = 0.14f)
@@ -161,7 +345,7 @@ private fun CreateVaultScreen(
     val lazyListState = rememberLazyListState()
 
     Scaffold(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .clickable(
             onClick = {
