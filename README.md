@@ -63,7 +63,7 @@
   - **Password / PIN**: Masked by default with visibility toggle and one-tap clipboard copy.
   - **Multi-line Notes**: Recovery codes, seed phrases, licenses, or private notes.
 - **Encrypted File & Image Attachments** — Attach photos, images, and documents encrypted on disk with smart image compression, in-app encrypted image preview, and automatic file cleanup on deletion.
-- **Encrypted Local Backup & Restore** — Export and restore your entire vault (with an optional toggle to include encrypted attachments) protected by user passphrase derivation (`PBKDF2WithHmacSHA256`, 100,000 iterations + `AES-256-GCM`).
+- **Encrypted Local Backup & Restore** — Export and restore your entire vault (with an optional toggle to include encrypted attachments) protected by user passphrase derivation (`PBKDF2WithHmacSHA256`, 600,000 iterations + `AES-256-GCM`).
 - **Lazy Decryption Architecture** — The vault list loads only lightweight metadata; encrypted payloads are decrypted strictly on demand when expanded.
 - **Visual Personalization & Material 3** — Curated category icons, color themes, instant title search, and seamless Light/Dark mode switching.
 
@@ -75,7 +75,7 @@
 | :--- | :--- |
 | **Vault Payload Encryption** | `AndroidKeyStoreCryptoManager` — `AES/GCM/NoPadding` (256-bit hardware-backed key, random IV) |
 | **Attachment Storage** | `AndroidEncryptedFileManager` — AndroidX Security Crypto encrypted file storage + lifecycle cleanup |
-| **Backup / Restore** | `BackupCryptoManager` — `PBKDF2WithHmacSHA256` (100,000 iterations, 16-byte random salt) + `AES-256-GCM` |
+| **Backup / Restore** | `BackupCryptoManager` — `PBKDF2WithHmacSHA256` (600,000 iterations, 16-byte random salt) + `AES-256-GCM` |
 | **Authentication** | AndroidX `BiometricPrompt` (Biometrics & Device Credentials) + `SessionManager` |
 | **Network Isolation** | `android.permission.INTERNET` is intentionally absent from `AndroidManifest.xml` |
 | **System Backup Opt-Out** | `android:allowBackup="false"` prevents automatic cloud backup of local app data |

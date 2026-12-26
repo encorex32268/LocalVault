@@ -63,7 +63,7 @@
   - **密碼／PIN**：預設遮罩隱藏，支援切換明文顯示與一鍵複製至剪貼簿。
   - **多行文字備忘**：復原碼、助記詞、授權序號或私密筆記。
 - **加密圖片與檔案附件** — 支援附加圖片與文件，檔案於本機加密儲存，並具備智慧圖片壓縮、App 內加密預覽視窗，以及刪除項目時自動清理實體加密檔案的生命週期管理。
-- **加密本機備份與還原** — 透過使用者自訂密碼衍生金鑰（`PBKDF2WithHmacSHA256` 100,000 次迭代 + `AES-256-GCM`）匯出與還原加密備份檔，並可自由選擇是否一併包含加密附件。
+- **加密本機備份與還原** — 透過使用者自訂密碼衍生金鑰（`PBKDF2WithHmacSHA256` 600,000 次迭代 + `AES-256-GCM`）匯出與還原加密備份檔，並可自由選擇是否一併包含加密附件。
 - **延遲解密架構（Lazy Decryption）** — 清單頁僅載入摘要資訊，直到使用者展開卡片時才即時解密內容，兼顧效能與安全。
 - **視覺化分類與 Material 3 主題** — 內建精選分類圖示與卡片色彩主題、即時關鍵字搜尋，以及深色／淺色模式流暢切換。
 
@@ -75,7 +75,7 @@
 | :--- | :--- |
 | **資料內容加密** | `AndroidKeyStoreCryptoManager` — `AES/GCM/NoPadding`（256-bit 硬體保護金鑰、隨機 IV） |
 | **加密附件儲存** | `AndroidEncryptedFileManager` — AndroidX Security Crypto 本機加密儲存與自動清理 |
-| **備份與還原加密** | `BackupCryptoManager` — `PBKDF2WithHmacSHA256`（100,000 次迭代、16-byte 隨機鹽值）+ `AES-256-GCM` |
+| **備份與還原加密** | `BackupCryptoManager` — `PBKDF2WithHmacSHA256`（600,000 次迭代、16-byte 隨機鹽值）+ `AES-256-GCM` |
 | **身分驗證** | AndroidX `BiometricPrompt`（生物辨識與裝置密碼）+ `SessionManager` |
 | **網路隔離** | `AndroidManifest.xml` 完全未宣告 `android.permission.INTERNET` |
 | **停用雲端備份** | `android:allowBackup="false"` 防止系統將本機資料庫自動備份至雲端 |
